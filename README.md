@@ -1,20 +1,28 @@
-# Windribbon Courier
+# Windribbon Courier — Ring-Run Combo + Wind Ribbon Flight
 
 [![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/Joppy26/best-flight-game-20261219-1200/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/Joppy26/best-flight-game-20261219-1200/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-A bright archipelago mail-plane flight game. You fly the floatplane **WR-1** over turquoise
-sea, green islands, a winding river, a harbour town, a lighthouse and a snow-capped volcano,
-threading glowing delivery rings in sequence and then landing on island runway 035.
+Not another courier clone: this is a **ring-run combo** flight game where the wind itself is
+a visible opponent. You fly the floatplane **WR-1** over turquoise sea, green islands, a
+winding river, a harbour town, a lighthouse and a snow-capped volcano, threading glowing
+rings in sequence against a draining combo timer, then landing on island runway 035.
 
-Two mechanics run the whole sortie:
+The mechanics that run the whole sortie:
 
 - **Ring-run combo** — chain rings before the combo timer bar empties to grow your multiplier
-  (x2, x3, x4…). Let the bar drain and the combo is lost.
-- **Wind ribbon** — a red-and-white ribbon streams from your right wingtip, showing the
-  crosswind that is physically pushing the plane sideways. Read it (and the HUD wind arrow,
-  and the windsock by the threshold) and crab into the wind to hold your line.
+  (x2, x3, x4…), with score popups on every ring. Let the bar drain and the combo is lost.
+  A dashed gold **chain preview** threads every ring still to come, so the combo route is
+  always readable at a glance.
+- **Slipstream boost** — hold a combo of x3 or better and the slipstream pours on extra
+  speed: speed lines, wingtip trails and a gold combo bar while the boost burns.
+- **Rim graze** — skim past a ring's rim without threading it and you still bank a graze
+  bonus (once per ring), judged at closest approach. Centre hits pay far more.
+- **Wind ribbon** — a thick red-and-white ribbon streams from your right wingtip, bending
+  harder in gusts, showing the crosswind that is physically pushing the plane sideways.
+  Read it (and the HUD wind arrow and GUSTING warning, and the windsock by the threshold)
+  and crab into the wind to hold your line.
 
 Throttle discipline matters: climb too slow and you stall, dive too fast and the landing
 window closes. Fuel burns faster at full throttle. Splash in the sea or hit a hillside and
@@ -59,14 +67,14 @@ Screenshot scenes are staged deterministically with `?shot=flight|cockpit|title|
 
 ## Screenshots
 
-- `screenshots/1-flight.jpg` — chase view mid ring-run: combo timer, wind ribbon, river, coast and runway ahead.
+- `screenshots/1-flight.jpg` — chase view mid ring-run: ring 7 dead ahead, chain preview to ring 8, combo x4 slipstream boost, wind ribbon streaming in a gust, sea, coast, lighthouse and runway below.
 - `screenshots/2-cockpit.jpg` — cockpit view: lit altimeter, airspeed, attitude, fuel and combo gauges, ring through the windshield.
 - `screenshots/3-title.jpg` — title screen over the archipelago with controls.
 - `screenshots/4-landing.jpg` — touchdown on runway 035 with score and grade.
 
 ## Layout
 
-- `game/src/world.js` — flight model, terrain height, combo/wind/stall/fuel rules, landing and crash.
+- `game/src/world.js` — flight model, terrain height, combo/slipstream-boost/rim-graze/wind/stall/fuel rules, score popups, landing and crash.
 - `game/src/render.js` — hand-written perspective renderer: heightfield islands, sea, river, runway, rings, town, lighthouse, boats, clouds.
 - `game/src/aircraft.js` — the mail plane and its streaming wind ribbon.
 - `game/src/hud.js` — instruments, combo bar, cockpit panel, title/pause/end screens.

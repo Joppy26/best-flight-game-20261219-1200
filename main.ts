@@ -1,6 +1,7 @@
 // Windribbon Courier — make.fun best-flight-game entry.
-// A ring-run flight game: chase-view courier flights through glowing rings,
-// with a combo timer and a wind ribbon that pushes the aircraft off line.
+// A ring-run combo flight game: chase/cockpit flights through glowing rings against a
+// draining combo timer, slipstream boost at combo x3+, rim-graze bonuses, a dashed
+// ring-chain preview, and a gust-bent wind ribbon that pushes the aircraft off line.
 //
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
