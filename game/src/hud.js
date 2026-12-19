@@ -45,17 +45,18 @@ export function drawHud(ctx, state, targetScreen, cockpit = false) {
   text(ctx, `${pad3(state.heading)}°`, 246, 140, 36, '#ffffff', 'right');
 
   // Centre: ring-run combo with its draining timer bar, or the landing instruction.
-  panel(ctx, 408, 16, 464, 104);
+  panel(ctx, 388, 16, 504, 104);
   if (state.phase === 'landing') {
-    text(ctx, 'LAND ON RUNWAY 035', 640, 62, 37, PALETTE.gold, 'center');
+    text(ctx, 'LAND ON RUNWAY 035', 640, 62, 38, PALETTE.gold, 'center');
     text(ctx, 'align 035° · slow under 98 KT · gentle descent', 640, 98, 23, '#ffffff', 'center', 700);
   } else {
     const combo = Math.max(1, state.combo);
     text(ctx, `RING RUN  COMBO x${combo}`, 640, 60, 40, state.combo > 1 ? PALETTE.gold : '#ffffff', 'center');
     const frac = state.combo > 0 ? state.comboTimer / state.course.comboSeconds : 0;
-    bar(ctx, 448, 76, 384, 22, frac, frac < 0.3 ? PALETTE.coral : '#35e0a1');
-    text(ctx, state.combo > 0 ? 'chain the next ring before the bar empties!' : 'thread rings back-to-back to build combo',
-      640, 116, 20, '#cfeef5', 'center', 700);
+    bar(ctx, 428, 76, 424, 22, frac, state.boost > 0 ? PALETTE.gold : frac < 0.3 ? PALETTE.coral : '#35e0a1');
+    text(ctx, state.boost > 0 ? 'SLIPSTREAM BOOST +SPEED!'
+      : state.combo > 0 ? 'chain the next ring before the bar empties!' : 'thread rings back-to-back to build combo',
+      640, 116, 20, state.boost > 0 ? '#7df0ff' : '#cfeef5', 'center', 800);
   }
 
   // Right: score, rings, fuel, clock.
@@ -77,7 +78,7 @@ export function drawHud(ctx, state, targetScreen, cockpit = false) {
   text(ctx, 'WIND', 988, 652, 20, PALETTE.gold);
   text(ctx, `${Math.round(state.windPush)} KT from ${pad3(state.windFromDeg)}°`, 1242, 654, 24, '#ffffff', 'right');
   const toRad = (state.windFromDeg + 180 - state.heading) * Math.PI / 180;
-  const ax = 1024, ay = 682;
+  const ax = 1004, ay = 682;
   ctx.strokeStyle = '#35e0a1'; ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(ax - Math.sin(toRad) * 22, ay + Math.cos(toRad) * 14);
   ctx.lineTo(ax + Math.sin(toRad) * 22, ay - Math.cos(toRad) * 14); ctx.stroke();
@@ -86,8 +87,21 @@ export function drawHud(ctx, state, targetScreen, cockpit = false) {
   ctx.lineTo(ax + Math.sin(toRad) * 14 - Math.cos(toRad) * 9, ay - Math.cos(toRad) * 9 - Math.sin(toRad) * 9);
   ctx.lineTo(ax + Math.sin(toRad) * 14 + Math.cos(toRad) * 9, ay - Math.cos(toRad) * 9 + Math.sin(toRad) * 9);
   ctx.closePath(); ctx.fillStyle = '#35e0a1'; ctx.fill();
-  text(ctx, 'ribbon = push, crab into it', 1242, 692, 19, '#cfeef5', 'right', 700);
+  text(ctx, Math.abs(state.gust) > 0.5 ? 'GUSTING - crab into it' : 'ribbon = push, crab into it',
+    1242, 692, 18, Math.abs(state.gust) > 0.5 ? PALETTE.gold : '#cfeef5', 'right', 800);
   }
+
+  // Score popups float up from under the combo panel: ring points, boost, rim grazes.
+  state.popups.forEach((p, i) => {
+    const age = 1 - p.ttl / p.max;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, p.ttl / 0.45);
+    ctx.shadowColor = 'rgba(7,48,60,0.85)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 3;
+    text(ctx, p.text, 640, 158 + i * 40 - age * 22, 34, p.color, 'center');
+    ctx.restore();
+  });
 
   // Warnings and the running message.
   if (state.speed < 56 && state.phase !== 'done') {
@@ -100,8 +114,8 @@ export function drawHud(ctx, state, targetScreen, cockpit = false) {
   if (state.messageTimer > 0 && state.message) {
     ctx.font = `900 30px ${FONT}`;
     const w = Math.min(900, ctx.measureText(state.message).width + 56);
-    panel(ctx, 640 - w / 2, 196, w, 52);
-    text(ctx, state.message, 640, 232, 30, '#ffffff', 'center');
+    panel(ctx, 640 - w / 2, 236, w, 52);
+    text(ctx, state.message, 640, 272, 30, '#ffffff', 'center');
   }
   // Guide arrow pinned to the screen edge when the target is off-frame.
   if (targetScreen && (targetScreen.x < 60 || targetScreen.x > FIELD.width - 60 || targetScreen.y < 160 || targetScreen.y > 600)) {
@@ -115,7 +129,10 @@ export function drawHud(ctx, state, targetScreen, cockpit = false) {
     ctx.restore();
     text(ctx, state.phase === 'landing' ? 'RUNWAY' : 'NEXT RING', gx, gy + 52, 20, PALETTE.gold, 'center');
   }
-  if (!cockpit) text(ctx, `${state.course.name}  ·  ${clock(state.elapsed)}`, 640, 712, 20, 'rgba(7,48,60,0.8)', 'center', 800);
+  if (!cockpit) {
+    panel(ctx, 18, 156, 252, 40);
+    text(ctx, `${state.course.name.replace(/^COURSE \d+ - /, '')}  ·  ${clock(state.elapsed)}`, 144, 183, 19, '#cfeef5', 'center', 800);
+  }
 }
 
 function gauge(ctx, x, y, r, label, value, min, max, unit, color) {
@@ -209,7 +226,7 @@ export function drawTitle(ctx, state, best) {
   text(ctx, 'WINDRIBBON', 640, 122, 96, '#07303c', 'center');
   text(ctx, 'COURIER', 640, 212, 96, '#e85d04', 'center');
   ctx.restore();
-  text(ctx, 'Deliver the island mail: chain glowing rings, read the wind ribbon, land on runway 035.', 640, 258, 27, '#07303c', 'center', 800);
+  text(ctx, 'Chain the ring-run combo. Ride the wind ribbon. Land on runway 035.', 640, 258, 28, '#07303c', 'center', 900);
   panel(ctx, 252, 492, 776, 178);
   text(ctx, '← → / A D bank    ↑ ↓ climb / dive    W/S throttle', 640, 540, 27, '#ffffff', 'center', 800);
   text(ctx, 'Mouse steers too · C cockpit · P pause · M mute · 1-3 course', 640, 580, 25, '#cfeef5', 'center', 700);
@@ -235,7 +252,7 @@ export function drawEnd(ctx, state, best) {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke();
     text(ctx, state.grade, 354, 368, 78, PALETTE.ink, 'center');
     text(ctx, `GRADE ${state.grade}   ·   SCORE ${state.score.toLocaleString('en-US')}`, 354, 452, 36, '#ffffff', 'center');
-    text(ctx, `rings ${state.ringsHit}/${state.rings.length} · combo x${state.bestCombo} · ${clock(state.elapsed)} · fuel ${Math.round(state.fuel)}s`,
+    text(ctx, `rings ${state.ringsHit}/${state.rings.length} · combo x${state.bestCombo} · grazes ${state.grazes || 0} · ${clock(state.elapsed)} · fuel ${Math.round(state.fuel)}s`,
       354, 488, 24, '#cfeef5', 'center', 700);
   } else {
     text(ctx, state.outcome === 'splash' ? 'SPLASHDOWN!' : 'CRASHED!', 354, 240, 70, '#ff8a8a', 'center');

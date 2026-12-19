@@ -46,18 +46,20 @@ const LIGHTHOUSE = { x: 700, z: -300 };
 function groundColor(x, z, h) {
   const n = hash2(x, z);
   if (h < 1.5) {
-    if (h > -6) return n > 0.5 ? '#4fd8c8' : '#3fc9bd'; // shallow reef turquoise
-    return n > 0.72 ? '#1da9c6' : n > 0.36 ? '#18a2c0' : '#159cba'; // open sea
+    if (h > -2.5) return n > 0.45 ? '#a8f0dd' : '#7fe6cf'; // foam edge where sea meets sand
+    if (h > -7) return n > 0.5 ? '#4fe0c9' : '#35d3bf'; // shallow reef turquoise
+    if (n > 0.965) return '#9fe8f5'; // sun sparkle flecks on open water
+    return n > 0.72 ? '#12b2cf' : n > 0.36 ? '#0fa9c9' : '#0da2c2'; // open sea
   }
   const rd = riverDistance(x, z);
-  if (rd < 40 && h < 110) return n > 0.5 ? '#2fd4f2' : '#1fc3e8'; // the river
+  if (rd < 40 && h < 110) return n > 0.5 ? '#38dcf7' : '#22cbf0'; // the river
   if (rd < 60 && h < 55) return '#f2dfae'; // river bank
   if (runwayDistance(x, z).dist < 80) return n > 0.5 ? '#b7bd8a' : '#a9b17e'; // airfield apron
-  if (h < 8) return n > 0.5 ? '#eecf8a' : '#e2bc72'; // beach
+  if (h < 8) return n > 0.5 ? '#f7dd9a' : '#eccd7e'; // beach
   if (h > 262) return '#eef7fa'; // snow cap
   if (h > 178) return n > 0.5 ? '#968d7d' : '#857c6c'; // rock
-  if (h > 122) return n > 0.45 ? '#4e9e57' : '#438f4e';
-  return n > 0.62 ? '#67c25e' : n > 0.3 ? '#57b957' : '#4cab52'; // meadow greens
+  if (h > 122) return n > 0.45 ? '#57b95e' : '#4cab52';
+  return n > 0.62 ? '#7ede63' : n > 0.3 ? '#66cf59' : '#57c04f'; // meadow greens
 }
 
 export function createRenderer(canvas) {
@@ -109,21 +111,50 @@ export function createRenderer(canvas) {
     drawTerrain(cam, fwd, right, project);
     drawRunway(state, project);
     drawObjects(state, project);
-    drawRings(state, project, right);
+    drawRings(state, project, right, screen === SCREEN_PLAY || screen === SCREEN_PAUSED);
     ctx.restore();
 
-    // Aircraft shadow, then the plane itself (chase view), big in frame.
+    // Speed lines: slipstream streaks rushing past the frame edges when fast or boosting.
+    if (screen === SCREEN_PLAY && !cockpit) {
+      const rush = Math.max(0, Math.min(1, (state.speed - 92) / 46)) * 0.5
+        + (state.boost > 0 ? 0.5 : 0);
+      if (rush > 0.04) {
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 30; i++) {
+          const ang = hash2(i * 37, 91) * Math.PI * 2;
+          const phase = (hash2(i * 53, 17) + state.time * (0.55 + state.speed / 130)) % 1;
+          const r0 = 330 + phase * 460;
+          const len = 46 + phase * 130;
+          const cx = 640 + Math.cos(ang) * r0 * 1.25;
+          const cy = 330 + Math.sin(ang) * r0 * 0.72;
+          if (cx < -40 || cx > 1320 || cy < 130 || cy > 730) continue;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * len * 1.25, cy + Math.sin(ang) * len * 0.72);
+          ctx.strokeStyle = `rgba(255,255,255,${(0.10 + phase * 0.30) * rush})`;
+          ctx.lineWidth = 3 + phase * 4;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Aircraft shadow, then the plane itself (chase view), big in frame. The shadow is
+    // screen-space under the plane, sized by height above ground (projecting the ground
+    // point 52 units ahead of the camera would blow it up to cover the whole frame).
     if (!cockpit) {
-      const ground = Math.max(0, terrainHeight(state.x, state.z));
-      const sh = project(state.x, ground + 1, state.z);
-      if (sh && screen !== SCREEN_TITLE) drawPlaneShadow(ctx, sh.x, Math.min(700, sh.y), Math.max(26, 120 * sh.s));
       const windSide = Math.sin((state.windFromDeg + 180 - state.heading) * Math.PI / 180);
+      const boostFrac = state.boost > 0 ? Math.min(1, state.boost / 1.2) : 0;
       if (screen === SCREEN_TITLE) {
-        drawAircraft(ctx, 640, 372, 96, Math.sin(state.time * 0.7) * 7, 2, state.windPush * 0.8, state.time, state.propAngle);
+        drawAircraft(ctx, 640, 372, 96, Math.sin(state.time * 0.7) * 7, 2, state.windPush * 0.8, state.time, state.propAngle, state.gust, 0);
       } else if (screen === SCREEN_OVER && state.outcome === 'landed') {
-        drawAircraft(ctx, 640, 614, 78, 0, 0, state.windPush * 0.7, state.time, state.propAngle * 0.4);
+        drawPlaneShadow(ctx, 668, 700, 150);
+        drawAircraft(ctx, 640, 614, 78, 0, 0, state.windPush * 0.7, state.time, state.propAngle * 0.4, state.gust, 0);
       } else if (screen !== SCREEN_OVER) {
-        drawAircraft(ctx, 592, 508, 108, state.roll, state.pitch, windSide * state.windPush, state.time, state.propAngle);
+        const agl = Math.max(0, state.alt - Math.max(0, terrainHeight(state.x, state.z)));
+        const shadowRx = Math.max(88, Math.min(205, 252 - agl * 0.34));
+        const shadowY = Math.min(702, 530 + Math.max(66, Math.min(168, agl * 0.58)));
+        drawPlaneShadow(ctx, 578, shadowY, shadowRx);
+        drawAircraft(ctx, 548, 530, 103, state.roll, state.pitch, windSide * state.windPush, state.time, state.propAngle, state.gust, boostFrac);
       }
     }
     if (state.flash > 0) {
@@ -159,6 +190,18 @@ export function createRenderer(canvas) {
     ctx.fillStyle = sun; ctx.fillRect(880, 0, 400, 300);
     ctx.beginPath(); ctx.arc(1090, 96, 44, 0, Math.PI * 2); ctx.fillStyle = '#fff3b0'; ctx.fill();
     ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 5; ctx.stroke();
+    // Sun glare rays so the light feels hot and directional.
+    ctx.save();
+    ctx.translate(1090, 96);
+    ctx.rotate(state.time * 0.05);
+    ctx.fillStyle = 'rgba(255,240,170,0.20)';
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(52, -7); ctx.lineTo(150, 0); ctx.lineTo(52, 7);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
     // Sea haze band at the horizon.
     ctx.fillStyle = '#7fd8cf';
     ctx.fillRect(0, horizon + 26, FIELD.width, FIELD.height - horizon);
@@ -346,7 +389,26 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawRings(state, project, right) {
+  function drawRings(state, project, right, showChain = true) {
+    // Ring-chain preview: a dashed gold thread through every ring still to come, so the
+    // whole course reads at a glance and the combo route is always visible.
+    if (showChain && state.phase === 'rings') {
+      const chain = state.rings.filter((r) => !r.taken)
+        .map((r) => project(r.x, r.alt, r.z)).filter((p) => p && p.d < 3400);
+      if (chain.length > 1) {
+        ctx.save();
+        ctx.setLineDash([16, 13]);
+        ctx.lineDashOffset = -state.time * 46;
+        ctx.beginPath();
+        ctx.moveTo(chain[0].x, chain[0].y);
+        for (let i = 1; i < chain.length; i++) ctx.lineTo(chain[i].x, chain[i].y);
+        ctx.strokeStyle = 'rgba(255,190,60,0.55)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     const rings = state.rings.filter((r) => !r.taken);
     const withP = rings.map((r) => ({ r, p: project(r.x, r.alt, r.z) })).filter((o) => o.p && o.p.d < 3400);
     withP.sort((a, b) => b.p.d - a.p.d);
@@ -380,13 +442,24 @@ export function createRenderer(canvas) {
         trace(); ctx.strokeStyle = '#ff7a29'; ctx.lineWidth = Math.max(7, 27 * p.s); ctx.stroke();
         trace(); ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = Math.max(4, 15 * p.s); ctx.stroke();
         trace(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 5 * p.s); ctx.stroke();
-        // Chevrons pointing through the ring and a number badge.
-        const badgeY = p.y + r.r * p.s * 0.72;
-        const badgeX = p.x - r.r * p.s * 0.72;
-        ctx.beginPath(); ctx.arc(badgeX, badgeY, 25, 0, Math.PI * 2);
+        // Chevrons at the rim pointing through the ring, number badge riding the top.
+        const rim = r.r * p.s;
+        ctx.fillStyle = '#ffd94d';
+        ctx.strokeStyle = '#07303c'; ctx.lineWidth = 2.5;
+        for (const a of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
+          const cxp = p.x + Math.cos(a) * rim, cyp = p.y + Math.sin(a) * rim;
+          const inw = a + Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(cxp + Math.cos(inw) * 20, cyp + Math.sin(inw) * 20);
+          ctx.lineTo(cxp + Math.cos(a + 2.5) * 15, cyp + Math.sin(a + 2.5) * 15);
+          ctx.lineTo(cxp + Math.cos(a - 2.5) * 15, cyp + Math.sin(a - 2.5) * 15);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        const badgeY = p.y - rim;
+        ctx.beginPath(); ctx.arc(p.x, badgeY, 27, 0, Math.PI * 2);
         ctx.fillStyle = '#ff7a29'; ctx.fill();
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-        text(ctx, String(r.index + 1), badgeX, badgeY + 11, 32, '#ffffff', 'center');
+        text(ctx, String(r.index + 1), p.x, badgeY + 12, 34, '#ffffff', 'center');
       } else {
         trace(); ctx.strokeStyle = 'rgba(53,224,225,0.85)'; ctx.lineWidth = Math.max(3, 13 * p.s); ctx.stroke();
         trace(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1.5, 4 * p.s); ctx.stroke();

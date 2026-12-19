@@ -19,36 +19,54 @@ function ellipse(ctx, x, y, rx, ry, fill, rot = 0) {
 }
 
 /** Streaming ribbon: waves harder and points further sideways as the crosswind grows. */
-export function drawWindRibbon(ctx, x, y, windKt, time, scale = 1) {
+export function drawWindRibbon(ctx, x, y, windKt, time, scale = 1, gust = 0) {
   const dir = windKt >= 0 ? 1 : -1;
-  const len = (120 + Math.min(150, Math.abs(windKt) * 7)) * scale;
-  const segs = 14;
+  const len = (165 + Math.min(185, Math.abs(windKt) * 8.5)) * scale;
+  const segs = 16;
+  // Gusts visibly bend the ribbon: wave amplitude and sideways bow grow with the gust.
+  const wave = (17 + Math.abs(gust) * 22) * scale;
+  const bow = gust * 46 * scale;
   const pts = [];
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     pts.push([
       x + dir * len * t,
-      y + Math.sin(time * 9 - t * 7) * 16 * scale * t + t * t * 34 * scale,
+      y + Math.sin(time * 9 - t * 7) * wave * t + t * t * 30 * scale + bow * t * t,
     ]);
   }
+  // Dark underlay so the ribbon pops against sky, sea and green alike.
   for (let i = 0; i < segs; i++) {
-    const w = (15 - i * 0.75) * scale;
+    const w = (27 - i * 1.05) * scale;
+    poly(ctx, [
+      [pts[i][0], pts[i][1] - w / 2], [pts[i + 1][0], pts[i + 1][1] - w / 2],
+      [pts[i + 1][0], pts[i + 1][1] + w / 2], [pts[i][0], pts[i][1] + w / 2],
+    ], 'rgba(7,48,60,0.55)');
+  }
+  for (let i = 0; i < segs; i++) {
+    const w = (23 - i * 0.95) * scale;
     poly(ctx, [
       [pts[i][0], pts[i][1] - w / 2], [pts[i + 1][0], pts[i + 1][1] - w / 2],
       [pts[i + 1][0], pts[i + 1][1] + w / 2], [pts[i][0], pts[i][1] + w / 2],
     ], i % 2 ? '#fff7dd' : '#ff4f5e');
   }
+  // Label on a cream pill so it reads at thumbnail size, wherever the ribbon streams.
+  ctx.font = `900 ${Math.round(21 * scale)}px ${FONT}`;
+  const labelW = ctx.measureText('WIND RIBBON').width + 22 * scale;
+  const labelX = dir > 0 ? x + 4 * scale : x - labelW - 4 * scale;
+  ctx.beginPath();
+  ctx.roundRect(labelX, y - 46 * scale, labelW, 30 * scale, 15 * scale);
+  ctx.fillStyle = 'rgba(255,247,221,0.94)'; ctx.fill();
+  ctx.strokeStyle = '#ff4f5e'; ctx.lineWidth = 3 * scale; ctx.stroke();
   ctx.fillStyle = '#07303c';
-  ctx.font = `900 ${Math.round(19 * scale)}px ${FONT}`;
-  ctx.textAlign = dir > 0 ? 'left' : 'right';
-  ctx.fillText('WIND RIBBON', x + dir * 8, y - 20 * scale);
+  ctx.textAlign = 'center';
+  ctx.fillText('WIND RIBBON', labelX + labelW / 2, y - 24 * scale);
 }
 
 /**
  * Chase-view aircraft centred at (x, y); wingspan is about 2.15 * size.
  * bank in degrees, windKt signed crosswind for the ribbon, propAngle spins the blur.
  */
-export function drawAircraft(ctx, x, y, size, bank, pitch, windKt, time, propAngle) {
+export function drawAircraft(ctx, x, y, size, bank, pitch, windKt, time, propAngle, gust = 0, boost = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(bank * Math.PI / 180 * 0.82);
@@ -56,13 +74,36 @@ export function drawAircraft(ctx, x, y, size, bank, pitch, windKt, time, propAng
   ctx.scale(s, s);
   const lift = -pitch * 0.9;
 
+  // Slipstream trails off both wingtips: longer and brighter while the combo boost burns.
+  for (const sx of [-1, 1]) {
+    const trailLen = 150 + boost * 90;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      const wob = Math.sin(time * 11 + i * 2.1 + sx) * 7;
+      ctx.moveTo(sx * 258, 44 + i * 9);
+      ctx.quadraticCurveTo(sx * (258 + trailLen * 0.45), 78 + i * 16 + wob,
+        sx * (258 + trailLen * 0.72), 128 + i * 26 + wob * 1.6);
+      ctx.strokeStyle = `rgba(255,255,255,${0.34 - i * 0.09 + boost * 0.14})`;
+      ctx.lineWidth = 7 - i * 1.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+  }
+
   // Propeller blur disc at the nose, ahead of the fuselage.
   ctx.save();
   ctx.translate(0, -118 + lift);
-  ellipse(ctx, 0, 0, 74, 17, 'rgba(240,250,255,0.34)');
-  ctx.strokeStyle = 'rgba(7,48,60,0.4)';
+  ellipse(ctx, 0, 0, 84, 20, 'rgba(240,250,255,0.36)');
+  ctx.strokeStyle = 'rgba(7,48,60,0.45)';
   ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.ellipse(0, 0, 74, 17, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, 0, 84, 20, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 5;
+  for (const r of [58, 70]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.24, 0, propAngle % (Math.PI * 2), (propAngle % (Math.PI * 2)) + 1.9);
+    ctx.stroke();
+  }
   ctx.rotate(Math.sin(propAngle) * 0.22);
   poly(ctx, [[-72, -4], [72, -4], [58, 5], [-58, 5]], 'rgba(60,44,32,0.55)');
   ctx.restore();
@@ -101,6 +142,7 @@ export function drawAircraft(ctx, x, y, size, bank, pitch, windKt, time, propAng
   const body = ctx.createLinearGradient(-58, 0, 58, 0);
   body.addColorStop(0, '#e8d9b8'); body.addColorStop(0.5, '#fff7dd'); body.addColorStop(1, '#d9c49a');
   poly(ctx, [[-34, 118], [-52, 30], [-44, -58 + lift], [-20, -112 + lift], [20, -112 + lift], [44, -58 + lift], [52, 30], [34, 118]], body, '#7a5c33');
+  poly(ctx, [[18, -108 + lift], [44, -58 + lift], [52, 30], [34, 118], [14, 118], [26, 20], [24, -60 + lift]], 'rgba(160,120,70,0.35)');
   poly(ctx, [[-50, 22], [-44, -40 + lift], [-30, -40 + lift], [-36, 26]], '#0e7c86');
   poly(ctx, [[50, 22], [44, -40 + lift], [30, -40 + lift], [36, 26]], '#0e7c86');
   // Engine cowling and spinner.
@@ -135,11 +177,20 @@ export function drawAircraft(ctx, x, y, size, bank, pitch, windKt, time, propAng
   // Ribbon last, unrotated by bank so it reads as wind, anchored at the right wingtip.
   const tipX = x + Math.cos(bank * Math.PI / 180 * 0.82) * 2.62 * size;
   const tipY = y + Math.sin(bank * Math.PI / 180 * 0.82) * 2.62 * size + 0.42 * size;
-  drawWindRibbon(ctx, tipX, tipY, windKt, time, size / 100);
+  drawWindRibbon(ctx, tipX, tipY, windKt, time, size / 100, gust);
 }
 
 /** Soft shadow ellipse the renderer projects onto sea or land under the plane. */
 export function drawPlaneShadow(ctx, x, y, rx) {
-  ellipse(ctx, x, y, rx, rx * 0.24, 'rgba(4,60,70,0.3)');
-  ellipse(ctx, x, y, rx * 0.55, rx * 0.15, 'rgba(4,60,70,0.3)');
+  ellipse(ctx, x, y, rx, rx * 0.22, 'rgba(4,60,70,0.20)');
+  ellipse(ctx, x, y, rx * 0.62, rx * 0.15, 'rgba(4,60,70,0.22)');
+  // Wing bar in the shadow so it reads as an aircraft, not a blob.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.06);
+  ctx.fillStyle = 'rgba(4,60,70,0.20)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx * 1.05, rx * 0.09, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }

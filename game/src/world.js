@@ -91,6 +91,7 @@ export function createWorld(random) {
     phase: 'rings', // rings -> landing -> done
     outcome: '', grade: '', touchdownSpeed: 0, ringsHit: 0,
     cockpit: false, propAngle: 0, shake: 0, flash: 0, lastRingAt: -99,
+    popups: [], boost: 0, grazes: 0, ringClosest: 1e9,
   };
 
   function reset(courseIndex = state.courseIndex) {
@@ -108,6 +109,7 @@ export function createWorld(random) {
     state.elapsed = 0; state.message = 'Follow the gold ring!'; state.messageTimer = 4;
     state.phase = 'rings'; state.outcome = ''; state.grade = '';
     state.touchdownSpeed = 0; state.ringsHit = 0; state.shake = 0; state.flash = 0;
+    state.popups = []; state.boost = 0; state.grazes = 0; state.ringClosest = 1e9;
   }
 
   function nextTarget() {
@@ -126,6 +128,11 @@ export function createWorld(random) {
     }
   }
 
+  function popup(text, color = '#ffd94d') {
+    state.popups.push({ text, color, ttl: 1.9, max: 1.9 });
+    if (state.popups.length > 3) state.popups.shift();
+  }
+
   /** One fixed step. input: {roll:-1..1, pitch:-1..1, throttle:-1..1}. Returns event flags. */
   function step(dt, input) {
     let events = 0;
@@ -134,6 +141,9 @@ export function createWorld(random) {
     if (state.messageTimer > 0) state.messageTimer -= dt;
     if (state.flash > 0) state.flash -= dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.2);
+    if (state.boost > 0) state.boost = Math.max(0, state.boost - dt);
+    for (const p of state.popups) p.ttl -= dt;
+    state.popups = state.popups.filter((p) => p.ttl > 0);
     if (state.phase === 'done') return events;
     state.elapsed += dt;
 
@@ -155,8 +165,10 @@ export function createWorld(random) {
     if (state.fuel <= 0) state.throttle = 0;
     state.fuel = Math.max(0, state.fuel - dt * (0.55 + state.throttle * 0.85));
 
-    const targetSpeed = 34 + state.throttle * 118 - state.pitch * 1.55;
-    state.speed += (clamp(targetSpeed, PLANE.minSpeed, PLANE.maxSpeed) - state.speed) * Math.min(1, dt * 0.75);
+    // Slipstream boost: a combo of x3 or better pours on extra speed until the boost fades.
+    const targetSpeed = 34 + state.throttle * 118 - state.pitch * 1.55 + (state.boost > 0 ? 26 : 0);
+    const speedCap = PLANE.maxSpeed + (state.boost > 0 ? 26 : 0);
+    state.speed += (clamp(targetSpeed, PLANE.minSpeed, speedCap) - state.speed) * Math.min(1, dt * 0.75);
     if (state.speed < PLANE.stallSpeed) events |= EVENT_STALL;
     state.vertical = Math.sin(state.pitch * DEG) * state.speed * 1.55
       - (state.speed < PLANE.stallSpeed ? (PLANE.stallSpeed - state.speed) * 1.15 : 0);
@@ -199,6 +211,12 @@ export function createWorld(random) {
           const centred = 1 - Math.min(1, Math.hypot(d, dAlt) / ring.r);
           const points = Math.round((220 + centred * 180) * Math.max(1, state.combo));
           state.score += points;
+          popup(`+${points.toLocaleString('en-US')}  COMBO x${state.combo}`);
+          if (state.combo >= 3) {
+            state.boost = 2.6;
+            popup('SLIPSTREAM BOOST!', '#7df0ff');
+          }
+          state.ringClosest = 1e9;
           state.flash = 0.35;
           state.lastRingAt = state.time;
           events |= EVENT_RING;
@@ -210,9 +228,26 @@ export function createWorld(random) {
             state.message = `Ring ${state.ringsHit}/${state.rings.length}  +${points}  combo x${state.combo}`;
             state.messageTimer = 2.2;
           }
-        } else if (d < ring.r * 1.7 && dAlt < ring.r * 1.7 && state.messageTimer <= 0) {
-          state.message = 'Thread the gold ring!';
-          state.messageTimer = 0.8;
+        } else {
+          // Near-miss graze: skim past the rim without threading it and still bank a bonus,
+          // once per ring, judged at closest approach as the distance starts growing again.
+          const dist3 = Math.hypot(d, dAlt);
+          if (dist3 < state.ringClosest) state.ringClosest = dist3;
+          if (!ring.grazed && state.ringClosest > ring.r * 0.95 && state.ringClosest < ring.r * 1.5
+            && dist3 > state.ringClosest + ring.r * 0.35) {
+            ring.grazed = true;
+            state.grazes += 1;
+            const grazePoints = 120 * Math.max(1, state.combo);
+            state.score += grazePoints;
+            popup(`RIM GRAZE +${grazePoints}`, '#ffb3c1');
+            state.message = 'Rim graze! Thread the centre for the combo.';
+            state.messageTimer = 1.8;
+          }
+          if (dist3 > ring.r * 2.4) state.ringClosest = 1e9; // abandoned approach: re-arm
+          if (d < ring.r * 1.7 && dAlt < ring.r * 1.7 && state.messageTimer <= 0) {
+            state.message = 'Thread the gold ring!';
+            state.messageTimer = 0.8;
+          }
         }
       }
     }

@@ -23,7 +23,9 @@ export function stageShot(name, world) {
   if (name === 'cockpit') {
     const s = midRun(world, 3, 3);
     s.x = 520; s.z = -700; s.alt = 252; s.heading = 316; s.roll = 9; s.pitch = 2;
-    s.speed = 101; s.throttle = 0.68; s.score = 2480; s.elapsed = 74; s.fuel = 188;
+    s.speed = 112; s.throttle = 0.72; s.score = 2480; s.elapsed = 74; s.fuel = 188;
+    s.boost = 1.8; s.gust = 0.42;
+    s.popups = [{ text: '+960  COMBO x3', color: '#ffd94d', ttl: 1.7, max: 1.9 }];
     s.cockpit = true;
     return { screen: SCREEN_PLAY, best: 5840 };
   }
@@ -35,20 +37,26 @@ export function stageShot(name, world) {
     s.alt = RUNWAY.elevation + 7; s.heading = RUNWAY.headingDeg;
     s.roll = 0; s.pitch = 0; s.speed = 68; s.throttle = 0.12;
     s.touchdownSpeed = 68; s.score = 5840; s.elapsed = 168; s.fuel = 96; s.combo = 0;
+    s.bestCombo = 5; s.grazes = 2; s.boost = 0; s.popups = [];
     s.cockpit = false;
     return { screen: SCREEN_OVER, best: 5840 };
   }
   if (name === 'title') {
     world.reset(0);
     const s = world.state;
-    s.time = 8.2; s.windPush = 11; s.message = ''; s.messageTimer = 0;
-    s.alt = 238; s.roll = 6;
+    s.time = 8.2; s.windPush = 13; s.gust = 0.5; s.message = ''; s.messageTimer = 0;
+    s.alt = 250; s.roll = 6;
     return { screen: SCREEN_TITLE, best: 5840 };
   }
-  // flight (the cover): banked chase view, third ring ahead, river and runway beyond.
-  const s = midRun(world, 2, 2);
-  s.x = -275; s.z = -365; s.alt = 242; s.heading = 34; s.roll = -16; s.pitch = 4;
-  s.speed = 96; s.throttle = 0.66; s.score = 1240; s.elapsed = 52; s.fuel = 204;
+  // flight (the cover): banked chase view in off the sea, ring 7 dead ahead with ring 8
+  // receding left, volcano through the ring, coast, town and runway strip below, combo x4
+  // slipstream boost burning and the wind ribbon streaming sideways in a gust.
+  const s = midRun(world, 6, 4);
+  s.x = 960; s.z = -704; s.alt = 262; s.heading = 252; s.roll = -22; s.pitch = 3;
+  s.speed = 116; s.throttle = 0.76; s.score = 4120; s.elapsed = 118; s.fuel = 138;
+  s.windKt = 15; s.windFromDeg = 162; s.windPush = 15; s.gust = 0.62;
+  s.boost = 2.2;
+  s.popups = [{ text: '+1,200  COMBO x4', color: '#ffd94d', ttl: 1.78, max: 1.9 }];
   s.cockpit = false;
   return { screen: SCREEN_PLAY, best: 5840 };
 }
